@@ -1,0 +1,10 @@
+*
+!*/
+!*.py
+!README.md
+!requirements.txt
+!.gitignore
+.venv/
+__pycache__/
+runs/
+inputs/

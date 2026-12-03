@@ -1,0 +1,6 @@
+numpy==1.23.5
+scipy==1.11.4
+scikit-image==0.22.0
+opencv-python-headless==4.11.0.86
+ezdxf==1.4.5
+Pillow>=9.0.1
