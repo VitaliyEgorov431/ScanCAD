@@ -8,3 +8,10 @@
 __pycache__/
 runs/
 inputs/
+!plus/CubiCasa-LICENSE.txt
+!plus/SHA256SUMS.txt
+!plus/ROOM_NAMES.md
+!plus/ml.txt
+!plus/code/ocr.ps1
+plus/weights/
+.venv-plus/

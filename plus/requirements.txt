@@ -1,0 +1,7 @@
+numpy==2.4.6
+scipy==1.17.1
+scikit-image==0.26.0
+opencv-python==5.0.0.93
+ezdxf==1.4.5
+Pillow==12.2.0
+shapely==2.2.0

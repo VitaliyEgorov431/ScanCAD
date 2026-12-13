@@ -1,4 +1,23 @@
-# ScanCAD 1.0
+# ScanCAD · Plus v7.1
+
+ScanCAD преобразует растровые планы этажей в редактируемые DXF R2010. Версия Plus сохраняет линии и дуги исходного ScanCAD, выделяет стены, помещения и проёмы. Локальная обработка поддерживает CPU и CUDA. Для базового построения доступ к облачным API не нужен.
+
+**[Установка Plus и запуск](plus/README.md)** · [Веса v7.1](https://github.com/VitaliyEgorov431/ScanCAD/releases/tag/v7.1) · [Распознавание названий](plus/ROOM_NAMES.md)
+
+## Быстрый старт Plus
+
+Из корня репозитория в PowerShell, Python 3.12 x64
+
+```powershell
+py -3.12 -m venv .venv-plus
+.\.venv-plus\Scripts\python.exe -m pip install -r plus/ml.txt
+.\.venv-plus\Scripts\python.exe plus/get_weights.py
+.\.venv-plus\Scripts\python.exe plus/scan_plus.py plan.png result.dxf --deskew
+```
+
+Для запуска без моделей установите только `plus/requirements.txt`, пропустите загрузку весов и добавьте `--mode geometry`. Координаты выражены в пикселях. Перед использованием проверьте масштаб и геометрию. У компонентов CubiCasa5K есть ограничение на коммерческое использование. [Происхождение и условия](plus/README.md#источники).
+
+## Исходный ScanCAD 1.0
 
 Конвертер растровых архитектурных планов в редактируемый DXF R2010. Работает на CPU без нейросети. Вход — PNG или JPEG с тёмными линиями на светлом фоне. Проект не читает векторные команды PDF.
 
