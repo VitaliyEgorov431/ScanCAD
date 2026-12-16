@@ -1,4 +1,17 @@
-# ScanCAD · Plus v7.1
+# ScanCAD v8.0
+
+Для инженерных чертежей используйте [ScanCAD Engineering](engineering/README.md). CONTOUR-02 собирает границы и блоки, TEXT-04 сохраняет редактируемые подписи отдельно от геометрии. Для LibreCAD формируется дополнительный DXF со шрифтом OpenGOST и кириллицей.
+
+```powershell
+py -3.12 -m venv .venv-v8
+.\.venv-v8\Scripts\python.exe -m pip install -r engineering/requirements.txt
+.\.venv-v8\Scripts\python.exe engineering/models.py
+.\.venv-v8\Scripts\python.exe engineering/scan8.py sheet.png runs/sheet
+```
+
+Для просмотра подписей в LibreCAD откройте `runs/sheet/REVIEW-LibreCAD.dxf`. Числа и соединения нужно проверить по исходнику. Для обработки готовых DXF, запуска без OCR и повторной сборки см. [руководство v8.0](engineering/README.md).
+
+## ScanCAD Plus v7.1
 
 ScanCAD преобразует растровые планы этажей в редактируемые DXF R2010. Версия Plus сохраняет линии и дуги исходного ScanCAD, выделяет стены, помещения и проёмы. Локальная обработка поддерживает CPU и CUDA. Для базового построения доступ к облачным API не нужен.
 

@@ -15,3 +15,5 @@ inputs/
 !plus/code/ocr.ps1
 plus/weights/
 .venv-plus/
+.venv-v8/
+engineering/weights/
