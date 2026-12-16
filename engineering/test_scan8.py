@@ -6,11 +6,17 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import ezdxf
+import networkx as nx
+import numpy as np
+from contours import reconstruct
 from export_text import signature
 from models import DEFAULT
 from PIL import Image, ImageDraw
+from proposals import merge_faces, propose
+from shapely import box
 
 
 class Pipeline(unittest.TestCase):
@@ -88,6 +94,46 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(
             len(ezdxf.readfile(other / "FINAL.dxf").modelspace().query("TEXT")), 3
         )
+
+    def test_rejected_contour_keeps_source_lines(self):
+        # A rounded candidate can end up exactly on the minimum side length.
+        points = [[10, 10], [50, 10], [50, 15], [10, 15]]
+        doc = ezdxf.new("R2010")
+        for (x, y), (u, v) in zip(points, points[1:] + points[:1]):
+            doc.modelspace().add_line((x, 64 - y), (u, 64 - v))
+        seed = self.root / "lines.dxf"
+        doc.saveas(seed)
+        candidate = dict(fit=points, members=[0, 1, 2, 3], kind="rectangle", coverage=1)
+        with patch("contours.propose", return_value=[candidate]):
+            reconstruct(seed, np.zeros((64, 64), np.uint8), self.root, 64, "fast")
+        self.assertEqual(candidate["rejected"], "no_valid_variant")
+        self.assertNotIn("q", candidate)
+        result = ezdxf.readfile(self.root / "contours.dxf")
+        self.assertEqual(signature(doc), signature(result))
+
+    def test_ordered_unions_across_batches(self):
+        faces = [box(i, 0, i + 1, 1) for i in range(530)]
+        graph = nx.path_graph(len(faces))
+        nx.set_edge_attributes(graph, 1, "weight")
+
+        def result(workers):
+            return [p.tolist() for p in merge_faces(faces, graph, workers)]
+
+        expected = result(1)
+        self.assertGreater(len(expected), 1024)
+        self.assertEqual(expected, result(4))
+        self.assertEqual(expected, result(0))
+        with self.assertRaises(ValueError):
+            result(-1)
+
+    def test_parallel_proposals(self):
+        lines = [[[x, 10], [x, 70]] for x in (10, 30, 50, 70)]
+        lines.extend([[[10, y], [70, y]] for y in (10, 40, 70)])
+        image = np.zeros((80, 80), np.uint8)
+        points = np.array(lines, float)
+        serial = propose(image, points, 1)
+        self.assertTrue(any("E" in item["source"] for item in serial))
+        self.assertEqual(serial, propose(image, points, 3))
 
     def test_grouped_seed(self):
         d = ezdxf.new("R2010")

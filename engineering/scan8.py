@@ -1,4 +1,4 @@
-"""ScanCAD v8.0. All drawings, candidates and exports stay local."""
+"""ScanCAD v8.0.1. All drawings, candidates and exports stay local."""
 
 import argparse
 import hashlib
@@ -86,6 +86,12 @@ def main():
         help="Contour refinement; cpu/cuda require torch",
     )
     parser.add_argument("--ocr-cuda", action="store_true")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=0,
+        help="Contour union processes (0: automatic, up to 10; 1: serial)",
+    )
     parser.add_argument("--mask", type=Path, help="White text on black background")
     parser.add_argument(
         "--y-offset", type=float, help="DXF y = offset - pixel y. Default image height"
@@ -99,6 +105,8 @@ def main():
     )
     parser.add_argument("--scales", nargs="+", type=float, default=[1.0, 1.5, 2.0])
     args = parser.parse_args()
+    if args.workers < 0:
+        parser.error("--workers must be non-negative")
     out = args.output
     if out.exists():
         parser.error("Output already exists")
@@ -144,7 +152,7 @@ def main():
         if not seed:
             seed = out / "seed.dxf"
             trace(im, seed, y0)
-        reconstruct(seed, im, out, y0, args.device)
+        reconstruct(seed, im, out, y0, args.device, args.workers)
         group(out, y0)
         shutil.copyfile(out / "groups.dxf", geom)
     if args.no_ocr:
@@ -181,7 +189,7 @@ def main():
                 if (center >= g["box"][0]).all() and (center <= g["box"][1]).all()
             ]
     export(geom, out, arr, y0, digest)
-    print("ScanCAD 8.0:", len(arr), "text objects")
+    print("ScanCAD 8.0.1:", len(arr), "text objects")
 
 
 if __name__ == "__main__":

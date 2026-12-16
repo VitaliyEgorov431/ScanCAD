@@ -69,7 +69,7 @@ def profiles(arr, image, device):
             arr[i]["gpu"] = q.round(4).tolist()
 
 
-def reconstruct(file, im, dest, Y, device):
+def reconstruct(file, im, dest, Y, device, workers=0):
     def xy(c):
         return np.array([c[0], Y - c[1]])
 
@@ -84,7 +84,7 @@ def reconstruct(file, im, dest, Y, device):
     dark = cv2.dilate(np.uint8(im < 212), np.ones((3, 3), np.uint8))
     if device != "fast":
         import torch
-    pool = propose(im, P)
+    pool = propose(im, P, workers)
     profiles(pool, im, device)
 
     def solve(p, g, loss):
@@ -228,6 +228,10 @@ def reconstruct(file, im, dest, Y, device):
             ):
                 continue
             scores[k] = calc(q) + 0.014 * norm(q - p).mean()
+        if not scores:
+            # All variants failed validation. Keep the input lines unchanged.
+            d["rejected"] = "no_valid_variant"
+            return
         d["q"] = pts(opts[min(scores, key=scores.get)])
         d["err"] = float(e)
         d["splits"] = len(s)

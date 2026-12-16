@@ -1,29 +1,85 @@
 """Candidate boundaries from intersections, shared faces and a bounded beam walk."""
 
-from collections import Counter, defaultdict
+import multiprocessing as mp
+import os
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from itertools import chain, islice
 
 import cv2
 import networkx as nx
-import shapely
 from geometry import lines, norm, np, pts, rot, typ, unit, uv, valid
 from shapely import LineString, STRtree
 from shapely.ops import polygonize, unary_union
 
 
-def propose(im, P):
+def _init_worker(faces):
+    # One immutable set per child, even on platforms without fork.
+    global _worker_faces
+    _worker_faces = faces
+
+
+def _merge(faces, group):
+    g = unary_union([faces[j] for j in group])
+    if g.geom_type == "Polygon" and g.area / g.envelope.area > 0.35:
+        return np.array(g.simplify(1.45).exterior.coords[:-1])
+    return None
+
+
+def _merge_job(group):
+    return _merge(_worker_faces, group)
+
+
+def merge_faces(faces, rag, workers=0):
+    """Run independent GEOS unions in parallel; keep the original insertion order."""
+    if workers < 0:
+        raise ValueError("workers must be non-negative")
+    if not workers:
+        # On small drawings worker start-up dominates the unions.
+        cores = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+        workers = min(10, cores) if rag.number_of_edges() >= 512 else 1
+
+    def jobs():
+        for i in rag:
+            js = sorted(rag[i], key=lambda j: -rag[i][j]["weight"])[:5]
+            for j in js:
+                if j > i:
+                    yield [i, j]
+            for k in range(2, len(js) + 1):
+                yield [i] + js[:k]
+
+    it = jobs()
+    batch = list(islice(it, 1024))
+    workers = min(workers, len(batch), 61)
+    if workers <= 1:
+        for group in chain(batch, it):
+            yield _merge(faces, group)
+        return
+    # Avoid forking an initialized CUDA/OpenMP runtime.
+    context = mp.get_context(
+        "forkserver" if "forkserver" in mp.get_all_start_methods() else "spawn"
+    )
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=context,
+        initializer=_init_worker,
+        initargs=(faces,),
+    ) as pool:
+        while batch:
+            yield from pool.map(_merge_job, batch, chunksize=8)
+            batch = list(islice(it, 1024))
+
+
+def propose(im, P, workers=0):
     L, U = uv(P)
-    P.mean(1)
     dark = cv2.dilate(np.uint8(im < 212), np.ones((3, 3), np.uint8))
     edges0 = [LineString(x) for x in P]
     idx = STRtree(edges0)
     # retain parent primitives while splitting the plane
     network = unary_union(edges0)
-    parts = shapely.get_parts(network)
     faces = [
         x for x in polygonize(network) if x.area > 45 and len(x.exterior.coords) < 75
     ]
-    nodes = Counter(tuple(p) for g in parts for p in (g.coords[0], g.coords[-1]))
-    Counter(nodes.values())
     V = {}
     segs = []
     ad = defaultdict(list)
@@ -117,15 +173,9 @@ def propose(im, P):
             if size < 5:
                 continue
             rag.add_edge(i, int(j), weight=size)
-    for i in rag:
-        js = sorted(rag[i], key=lambda j: -rag[i][j]["weight"])[:5]
-        groups = [[i, j] for j in js if j > i] + [
-            [i] + js[:k] for k in range(2, len(js) + 1)
-        ]
-        for group in groups:
-            g = unary_union([faces[j] for j in group])
-            if g.geom_type == "Polygon" and g.area / g.envelope.area > 0.35:
-                save(np.array(g.simplify(1.45).exterior.coords[:-1]), "E")
+    for boundary in merge_faces(faces, rag, workers):
+        if boundary is not None:
+            save(boundary, "E")
     # F beam search, directed transition between opposite ends of each supported span
     for k in ad:
         ad[k] = sorted(ad[k], key=lambda t: t[3])[:6]
