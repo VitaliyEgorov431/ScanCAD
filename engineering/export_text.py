@@ -202,7 +202,7 @@ def export(geom, dest, arr, y0, raster_hash):
     (dest / "audit.json").write_text(
         json.dumps(
             dict(
-                version="8.0.1",
+                version="8.0.2",
                 geometry_sha256=hashlib.sha256(geom.read_bytes()).hexdigest(),
                 raster_sha256=raster_hash,
                 texts=len(arr),

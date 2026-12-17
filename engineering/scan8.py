@@ -1,10 +1,10 @@
-"""ScanCAD v8.0.1. All drawings, candidates and exports stay local."""
+"""ScanCAD v8.0.2. All drawings, candidates and exports stay local."""
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import cv2
@@ -20,13 +20,19 @@ def trace(im, out, y0):
     """Portable seed based on the skeleton chain extractor shipped with ScanCAD Plus."""
     from skimage.morphology import skeletonize
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plus" / "code"))
-    from details import chains
+    # Spawned workers inherit sys.path. Adding plus/code there can shadow
+    # engineering/geometry.py with the incompatible Plus module.
+    path = Path(__file__).resolve().parents[1] / "plus" / "code" / "details.py"
+    spec = importlib.util.spec_from_file_location("_scancad_plus_details", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load the chain extractor from {path}")
+    details = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(details)
 
     d = ezdxf.new("R2010")
     d.units = 0
     ms = d.modelspace()
-    for chain in chains(skeletonize(im < 200)):
+    for chain in details.chains(skeletonize(im < 200)):
         p = cv2.approxPolyDP(chain, 1.0, False)[:, 0, :] + 0.5
 
         def pt(z):
@@ -189,7 +195,7 @@ def main():
                 if (center >= g["box"][0]).all() and (center <= g["box"][1]).all()
             ]
     export(geom, out, arr, y0, digest)
-    print("ScanCAD 8.0.1:", len(arr), "text objects")
+    print("ScanCAD 8.0.2:", len(arr), "text objects")
 
 
 if __name__ == "__main__":

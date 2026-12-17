@@ -135,6 +135,30 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(any("E" in item["source"] for item in serial))
         self.assertEqual(serial, propose(image, points, 3))
 
+    def test_raster_to_parallel_contours(self):
+        # Exercise the actual CLI: trace imports a Plus helper before the
+        # Engineering workers deserialize their graph jobs.
+        image = Image.new("L", (320, 220), 255)
+        draw = ImageDraw.Draw(image)
+        for x in range(10, 311, 50):
+            draw.line((x, 5, x, 215), 0)
+        for y in range(10, 211, 50):
+            draw.line((5, y, 315, y), 0)
+        image.save(self.png)
+        serial, parallel = self.root / "serial", self.root / "parallel"
+        for out, workers in [(serial, 1), (parallel, 2)]:
+            self.cli(self.png, out, "--workers", workers, "--no-ocr")
+        for name in ("candidates.json", "trace.json", "groups.json"):
+            self.assertEqual(
+                (serial / name).read_bytes(), (parallel / name).read_bytes()
+            )
+        candidates = json.loads((parallel / "candidates.json").read_text())
+        self.assertTrue(any("E" in item["source"] for item in candidates))
+        self.assertEqual(
+            signature(ezdxf.readfile(serial / "GEOMETRY.dxf")),
+            signature(ezdxf.readfile(parallel / "GEOMETRY.dxf")),
+        )
+
     def test_grouped_seed(self):
         d = ezdxf.new("R2010")
         for x in (20, 167):
